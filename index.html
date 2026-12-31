@@ -2,23 +2,165 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Rebecca's English Journey</title>
+<style>
+body{font-family:Arial,sans-serif;background:#eef8f4;color:#23483f;margin:0;padding:15px}
+h1{color:#087f70;font-size:25px}
+.card{background:white;padding:18px;border-radius:14px;margin:14px 0}
+button{background:#098775;color:white;border:0;border-radius:8px;padding:12px;margin:5px 3px}
+textarea{width:95%;height:110px;font-size:16px}
+select{font-size:16px;padding:10px;width:100%}
+</style>
 </head>
- 
-<body style="font-family:Arial; text-align:center; padding:30px; background:#eaf7f2;">
+<body>
  
 <h1>🌿 Rebecca's English Journey</h1>
+<p>New Zealand 2027 · 每天進步一點點</p>
  
-<h2>New Zealand 2027</h2>
+<div class="card">
+<h2>Today's Lesson</h2>
+<select id="lesson" onchange="showLesson()"></select>
+<h3 id="title"></h3>
+<p id="english"></p>
+<p id="chinese"></p>
+<button onclick="speak()">🔊 Listen</button>
+<button onclick="lookup()">🔎 查詢英文</button>
+<button onclick="saveWord()">☆ 加入複習</button>
+<p id="count"></p>
+</div>
  
-<p>Welcome to my English learning journey!</p>
+<div class="card">
+<h2>✏️ My Notes</h2>
+<textarea id="notes" placeholder="寫下今天學到的英文"></textarea>
+<br>
+<button onclick="saveNotes()">Save Notes</button>
+</div>
  
-<p>每天進步一點點，為皇后鎮旅行做好準備。</p>
+<div class="card">
+<h2>✅ Daily Test</h2>
+<p id="question"></p>
+<select id="answer">
+<option value="">請選擇答案</option>
+<option value="yes">正確</option>
+<option value="no">錯誤</option>
+</select>
+<br>
+<button onclick="checkAnswer()">Check Answer</button>
+<p id="result"></p>
+</div>
  
-<button onclick="alert('Great job, Rebecca!')">
-Start Learning
-</button>
+<div class="card">
+<h2>📖 Review Book</h2>
+<div id="review"></div>
+<button onclick="exportNotes()">Export Notes</button>
+</div>
  
+<script>
+const lessons=[
+["Airport","Where is the check-in counter?","報到櫃檯在哪裡？"],
+["Immigration","I am here for a holiday.","我是來度假的。"],
+["Hotel","I have a reservation under Wang.","我用Wang這個姓訂房。"],
+["Car Rental","I would like to rent an automatic car.","我想租一輛自排車。"],
+["Driving","We drive on the left in New Zealand.","紐西蘭靠左行駛。"],
+["Restaurant","Could I have a table for two?","可以給我兩人桌嗎？"],
+["Shopping","Can I pay by card?","我可以刷卡嗎？"],
+["Directions","How do I get to Queenstown?","我要怎麼去皇后鎮？"],
+["Marathon","Where do I collect my race bib?","在哪裡領取號碼布？"],
+["Emergency","Please call an ambulance.","請叫救護車。"]
+];
+ 
+let counts=JSON.parse(localStorage.getItem("counts")||"{}");
+let saved=JSON.parse(localStorage.getItem("saved")||"{}");
+let reviews=JSON.parse(localStorage.getItem("reviews")||"[]");
+ 
+const select=document.getElementById("lesson");
+ 
+lessons.forEach((x,i)=>{
+let o=document.createElement("option");
+o.value=i;
+o.textContent=(i+1)+". "+x[0];
+select.appendChild(o);
+});
+ 
+function current(){
+return lessons[Number(select.value)];
+}
+ 
+function showLesson(){
+let x=current();
+document.getElementById("title").textContent=x[0];
+document.getElementById("english").textContent=x[1];
+document.getElementById("chinese").textContent=x[2];
+document.getElementById("notes").value=saved[select.value]||"";
+document.getElementById("question").textContent="這句英文的意思是："+x[2]+"，對嗎？";
+document.getElementById("count").textContent="查詢次數："+(counts[x[1]]||0);
+document.getElementById("result").textContent="";
+}
+ 
+function speak(){
+if(!window.speechSynthesis)return;
+let u=new SpeechSynthesisUtterance(current()[1]);
+u.lang="en-NZ";
+u.rate=0.85;
+speechSynthesis.speak(u);
+}
+ 
+function lookup(){
+let s=current()[1];
+counts[s]=(counts[s]||0)+1;
+localStorage.setItem("counts",JSON.stringify(counts));
+window.open("https://translate.google.com/?sl=en&tl=zh-TW&text="+encodeURIComponent(s)+"&op=translate","_blank");
+showLesson();
+}
+ 
+function saveNotes(){
+saved[select.value]=document.getElementById("notes").value;
+localStorage.setItem("saved",JSON.stringify(saved));
+alert("筆記已儲存！");
+}
+ 
+function saveWord(){
+let s=current()[1];
+if(!reviews.includes(s))reviews.push(s);
+localStorage.setItem("reviews",JSON.stringify(reviews));
+showReview();
+alert("已加入複習手冊！");
+}
+ 
+function showReview(){
+document.getElementById("review").innerHTML="";
+reviews.forEach(x=>{
+let p=document.createElement("p");
+p.textContent=x;
+document.getElementById("review").appendChild(p);
+});
+}
+ 
+function checkAnswer(){
+let a=document.getElementById("answer").value;
+document.getElementById("result").textContent=
+a==="yes"?"✅ Correct! Great job!":
+a==="no"?"再試一次！":"請先選擇答案";
+}
+ 
+function exportNotes(){
+let text="Rebecca's English Notes\n\n";
+Object.keys(saved).forEach(i=>{
+text+=lessons[i][0]+"\n"+saved[i]+"\n\n";
+});
+text+="Review Book\n"+reviews.join("\n");
+let blob=new Blob([text],{type:"text/plain"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;
+a.download="Rebecca_English_Notes.txt";
+a.click();
+URL.revokeObjectURL(url);
+}
+ 
+showLesson();
+showReview();
+</script>
 </body>
 </html>
