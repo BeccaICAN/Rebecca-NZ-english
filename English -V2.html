@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rebecca's NZ English Journey</title>
+<style>
+body{margin:0;background:#eef8f4;color:#23483f;font-family:Arial,sans-serif}
+header{background:#098775;color:white;padding:20px}
+main{padding:14px;max-width:800px;margin:auto}
+.card{background:white;border-radius:14px;padding:18px;margin:14px 0}
+button{background:#098775;color:white;border:0;border-radius:8px;padding:11px;margin:4px}
+select,textarea,input{font-size:16px;padding:9px;max-width:100%;box-sizing:border-box}
+select{width:100%}
+textarea{width:100%;height:110px}
+label{display:block;padding:7px}
+.small{color:#60766e;font-size:14px}
+.hide{display:none}
+</style>
+</head>
+<body>
+<header>
+<h2>🌿 Rebecca's English Journey</h2>
+<p>New Zealand 2027 | 52 Weeks · 364 Days</p>
+</header>
+ 
+<main>
+<div class="card">
+<p id="progress"></p>
+<button onclick="page('study')">Daily Lessons</button>
+<button onclick="page('review')">Review Book</button>
+<button onclick="page('records')">My Progress</button>
+</div>
+ 
+<section id="study">
+<div class="card">
+<h3>Today's Lesson</h3>
+<label>Week
+<select id="week" onchange="render()"></select>
+</label>
+<label>Day
+<select id="day" onchange="render()"></select>
+</label>
+<h3 id="title"></h3>
+<p id="activity"></p>
+<p class="small">
+建議每天30–60分鐘：單字10分、聽力跟讀10分、
+情境口說15–25分、筆記10分、測驗5分。
+</p>
+<h3>Vocabulary</h3>
+<div id="vocab"></div>
+<h3>Useful Sentence</h3>
+<p id="sentence"></p>
+<p id="meaning"></p>
+<button onclick="speak(topic().en)">🔊 Listen</button>
+<button onclick="lookup(topic().en)">🔎 Lookup</button>
+<button onclick="favorite(topic().en,topic().zh)">☆ Save</button>
+<h3>Speaking Practice</h3>
+<p>想像妳正在這個旅行情境中。先跟讀三遍，再不看文字說一次。</p>
+<p>試著加上一句：</p>
+<b>Could you please help me?</b>
+<h3>My Notes</h3>
+<textarea id="notes" placeholder="記錄今天學到的英文"></textarea>
+<button onclick="saveNote()">Save Notes</button>
+<button onclick="complete()">Mark Complete</button>
+</div>
+ 
+<div class="card">
+<h3>✅ Daily Test</h3>
+<p>第一題：單字理解</p>
+<div id="q1"></div>
+<p>第二題：聽力辨識</p>
+<button onclick="speak(topic().words[1].en)">🔊 Play Audio</button>
+<div id="q2"></div>
+<p>第三題：情境應答</p>
+<div id="q3"></div>
+<button onclick="grade()">Check Answers</button>
+<p id="result"></p>
+</div>
+</section>
+ 
+<section id="review" class="hide">
+<div class="card">
+<h2>📖 Review Book</h2>
+<div id="favorites"></div>
+<h3>Personal Review Notes</h3>
+<textarea id="booknotes"></textarea>
+<button onclick="saveBook()">Save Review Notes</button>
+<button onclick="exportBook()">Export Review Book</button>
+</div>
+</section>
+ 
+<section id="records" class="hide">
+<div class="card">
+<h2>📊 My Learning Progress</h2>
+<div id="statistics"></div>
+<h3>Most Looked-up Words</h3>
+<div id="ranking"></div>
+<button onclick="backup()">Backup JSON</button>
+<h3>Restore Backup</h3>
+<input type="file" id="restorefile" accept=".json">
+<button onclick="restore()">Restore JSON</button>
+<button onclick="exportScores()">Export Scores CSV</button>
+</div>
+</section>
+</main>
+ 
+<script>
+const raw=`
+Airport Check-in|Where is the check-in counter?|報到櫃檯在哪裡|check-in counter:報到櫃檯,boarding pass:登機證,gate:登機門
+Baggage|Is my bag within the weight limit?|我的行李符合重量限制嗎|baggage:行李,overweight:超重,fragile:易碎
+Flight Transfer|Where is my connecting gate?|轉機登機門在哪裡|connection:轉機,departure:出發,delay:延誤
+Immigration|I am here for a holiday and the Queenstown Marathon.|我來旅行及參加皇后鎮馬拉松|passport:護照,purpose:目的,return ticket:回程機票
+Customs|Do I need to declare this food?|這項食品需要申報嗎|declare:申報,biosecurity:生物安全,inspection:檢查
+Airport Shuttle|Where can I catch the shuttle?|哪裡可以搭接駁車|shuttle:接駁車,stop:站牌,fare:車資
+Hotel Booking|Do you have a room available?|還有空房嗎|reservation:預訂,available:有空房,rate:房價
+Hotel Rates|Is breakfast included?|包含早餐嗎|deposit:押金,cancellation:取消,included:包含
+Hotel Check-in|I have a booking under Wang.|我用Wang這個姓訂房|check-in:入住,reception:櫃檯,confirmation:確認信
+Hotel Problems|The hot water is not working.|熱水無法使用|heater:暖氣,maintenance:維修,towels:毛巾
+Hotel Check-out|Could you store my luggage?|可以寄放行李嗎|check-out:退房,storage:寄放,receipt:收據
+Car Rental|I would like an automatic car.|我想租自排車|automatic:自排,rental:租車,pickup:取車
+Driving Licence|Is my licence translation acceptable?|我的駕照譯本可以使用嗎|licence:駕照,translation:譯本,permit:許可證
+Rental Insurance|What is the insurance excess?|保險自負額是多少|excess:自負額,coverage:保障,damage:損傷
+Car Inspection|Could you record this scratch?|可以記錄這處刮痕嗎|scratch:刮痕,inspection:檢查,fuel:燃油
+Car Controls|How do I turn on the headlights?|怎麼開頭燈|headlights:頭燈,indicator:方向燈,wipers:雨刷
+Keep Left|We drive on the left in New Zealand.|紐西蘭靠左行駛|keep left:靠左,lane:車道,traffic:車流
+Speed Limits|What is the speed limit here?|這裡速限多少|speed limit:速限,roadworks:道路施工,slow:減速
+Give Way|I must give way at this intersection.|在這個路口我必須讓路|give way:讓路,stop:停車,intersection:路口
+Roundabouts|Which exit should I take?|我該從哪個出口離開|roundabout:圓環,exit:出口,signal:方向燈
+One-lane Bridges|Who has priority on this bridge?|這座橋誰有優先權|one-lane bridge:單線橋,priority:優先權,oncoming:對向
+Parking|Where can I pay for parking?|在哪裡繳停車費|parking:停車,meter:收費機,fine:罰款
+Fuel|Which fuel does this car use?|這台車加哪種油|petrol:汽油,diesel:柴油,pump:加油機
+Navigation|Is this the road to Arrowtown?|這是去箭鎮的路嗎|detour:改道,turnoff:岔路,map:地圖
+Road Conditions|Is this road open today?|這條路今天有開放嗎|closure:封閉,forecast:預報,slippery:濕滑
+Roadside Assistance|My rental car has a flat tyre.|租車輪胎沒氣了|flat tyre:爆胎,breakdown:故障,assistance:救援
+Returning a Car|Where should I return the car?|在哪裡還車|return:歸還,charge:費用,full tank:滿油
+Cafe|Could I have a flat white, please?|請給我一杯馥芮白|flat white:馥芮白,takeaway:外帶,dine in:內用
+Restaurant Booking|Could I book a table for two?|可以訂兩人桌嗎|booking:訂位,table:桌位,available:有空位
+Ordering Food|What would you recommend?|你會推薦什麼|special:特餐,portion:份量,side:配菜
+Food Allergies|Does this dish contain nuts?|這道菜含堅果嗎|allergy:過敏,vegetarian:素食,gluten-free:無麩質
+Restaurant Payment|Could we split the bill?|可以分開結帳嗎|bill:帳單,surcharge:附加費,card:信用卡
+Supermarket|Where can I find bottled water?|瓶裝水在哪裡|aisle:走道,checkout:結帳,bag:袋子
+Clothing|Can I try a smaller size?|可以試穿小一號嗎|fitting room:試衣間,size:尺寸,refund:退款
+Mobile Internet|Do you have a prepaid SIM?|有預付SIM卡嗎|prepaid:預付,data:流量,coverage:訊號
+Card Payment|Can I pay by card?|可以刷卡嗎|EFTPOS:電子刷卡,ATM:提款機,exchange:換匯
+Attractions|Do I need to book in advance?|需要預訂嗎|admission:門票,tour:導覽,opening hours:營業時間
+Hiking|How long does this track take?|這條步道要走多久|track:步道,steep:陡峭,trailhead:步道起點
+Lake Activities|Is the boat trip running today?|今天有遊船嗎|cruise:遊船,departure:出發,life jacket:救生衣
+Directions|Is there a scenic lookout nearby?|附近有觀景台嗎|lookout:觀景台,nearby:附近,direction:方向
+Marathon Check-in|Where do I collect my race bib?|在哪裡領號碼布|race bib:號碼布,check-in:報到,registration:報名
+Race Shuttle|Where does the CBD shuttle leave from?|CBD接駁車在哪裡發車|shuttle:接駁車,pickup:上車地點,departure:發車
+Aid Stations|Where is the next aid station?|下一個補給站在哪裡|aid station:補給站,electrolytes:電解質,finish line:終點
+Race Results|Where can I find my results?|在哪裡查成績|results:成績,medal:獎牌,recovery:恢復
+Pharmacy|I need something for a sore throat.|我需要緩解喉嚨痛的藥|pharmacy:藥局,prescription:處方,symptoms:症狀
+Emergency|Please call an ambulance.|請叫救護車|ambulance:救護車,emergency:緊急,location:位置
+Changing Plans|Could I change my booking?|我可以更改預訂嗎|reschedule:改期,cancel:取消,refund:退款
+Complaints|Could I speak to the manager?|可以找經理嗎|complaint:客訴,manager:經理,solution:解決方法
+Small Talk|I am visiting from Taiwan.|我從台灣來旅行|local:當地的,recommend:推薦,lovely:美好的
+Shopping Receipts|Can I get a receipt, please?|可以給我收據嗎|receipt:收據,price:價格,discount:折扣
+Departure Airport|Where is the international departures area?|國際線出境區在哪裡|departures:出境,security:安檢,boarding:登機
+Travel Memories|I enjoyed every step in Queenstown.|我享受皇后鎮的每一步|journey:旅程,scenery:美景,memory:回憶
+`;
+ 
+const topics=raw.trim().split("\n").map(line=>{
+let a=line.split("|");
+return {
+title:a[0],en:a[1],zh:a[2],
+words:a[3].split(",").map(x=>{
+let p=x.split(":");
+return {en:p[0],zh:p[1]};
+})
+};
+});
+ 
+const $=id=>document.getElementById(id);
+const KEY="RebeccaEnglishV2";
+ 
+let S;
+try{
+S=JSON.parse(localStorage.getItem(KEY))||{};
+}catch(e){S={};}
+ 
+S={
+notes:{},favorites:{},lookups:{},
+completed:{},scores:[],booknotes:"",
+...S
+};
+ 
+function save(){
+localStorage.setItem(KEY,JSON.stringify(S));
+progress();
+}
+ 
+function index(){
+return (Number($("week").value)-1)*7+
+Number($("day").value)-1;
+}
+ 
+function topic(){
+return topics[Number($("week").value)-1];
+}
+ 
+function progress(){
+$("progress").textContent=
+"Completed: "+Object.keys(S.completed).length+
+"/364 | Tests: "+S.scores.length;
+}
+ 
+function page(name){
+["study","review","records"].forEach(id=>{
+$(id).classList.toggle("hide",id!==name);
+});
+if(name==="review")showReview();
+if(name==="records")showRecords();
+}
+ 
+function speak(text){
+if(!window.speechSynthesis)return;
+speechSynthesis.cancel();
+let u=new SpeechSynthesisUtterance(text);
+u.lang="en-NZ";
+u.rate=0.85;
+speechSynthesis.speak(u);
+}
+ 
+function lookup(text){
+S.lookups[text]=(S.lookups[text]||0)+1;
+save();
+window.open(
+"https://translate.google.com/?sl=en&tl=zh-TW&text="+
+encodeURIComponent(text)+"&op=translate",
+"_blank"
+);
+render();
+}
+ 
+function favorite(en,zh){
+S.favorites[en]={en,zh};
+save();
+alert("Added to Review Book!");
+}
+ 
+function render(){
+let t=topic();
+let d=Number($("day").value)-1;
+ 
+let activities=[
+"Day 1：核心單字，朗讀三遍。",
+"Day 2：實用句型，跟讀五遍。",
+"Day 3：聽力練習，先聽再理解。",
+"Day 4：情境問答，練習自然回應。",
+"Day 5：問題處理，練習請求協助。",
+"Day 6：自由造句，替換時間與地點。",
+"Day 7：每週複習，完成驗收測驗。"
+];
+ 
+$("title").textContent=
+"Week "+$("week").value+" · "+t.title;
+ 
+$("activity").textContent=activities[d];
+$("sentence").textContent=t.en;
+$("meaning").textContent=t.zh;
+$("notes").value=S.notes[index()]||"";
+ 
+$("vocab").innerHTML="";
+ 
+t.words.forEach(w=>{
+let div=document.createElement("div");
+div.style.padding="9px";
+div.textContent=w.en+" — "+w.zh+" ";
+let listen=document.createElement("button");
+listen.textContent="🔊";
+listen.onclick=()=>speak(w.en);
+let search=document.createElement("button");
+search.textContent="🔎 "+(S.lookups[w.en]||0);
+search.onclick=()=>lookup(w.en);
+let add=document.createElement("button");
+add.textContent="☆";
+add.onclick=()=>favorite(w.en,w.zh);
+div.append(listen,search,add);
+$("vocab").appendChild(div);
+});
+ 
+makeQuiz();
+progress();
+}
+ 
+function choices(id,question,options){
+let box=$(id);
+box.innerHTML="";
+let p=document.createElement("p");
+p.textContent=question;
+box.appendChild(p);
+ 
+options.forEach((text,i)=>{
+let label=document.createElement("label");
+let radio=document.createElement("input");
+radio.type="radio";
+radio.name=id;
+radio.value=i;
+label.append(radio,document.createTextNode(" "+text));
+box.appendChild(label);
+});
+}
+ 
+function makeQuiz(){
+let t=topic();
+choices("q1","「"+t.words[0].zh+"」的英文？",
+t.words.map(w=>w.en));
+ 
+choices("q2","剛才聽到的單字是什麼意思？",
+[t.words[2].zh,t.words[1].zh,t.words[0].zh]);
+ 
+choices("q3","哪一句適合這個旅行情境？",
+["The office is closed.",t.en,
+"I need to write a report."]);
+ 
+$("result").textContent="";
+}
+ 
+function grade(){
+let answers=[0,1,1];
+let score=0;
+ 
+for(let i=1;i<=3;i++){
+let chosen=document.querySelector(
+'input[name="q'+i+'"]:checked'
+);
+if(!chosen){
+alert("請先回答全部三題");
+return;
+}
+if(Number(chosen.value)===answers[i-1])score++;
+}
+ 
+S.scores.push({
+lesson:index()+1,
+date:new Date().toISOString(),
+score:score
+});
+ 
+save();
+ 
+$("result").textContent=
+"Score: "+score+"/3. "+
+(score===3?"Great job!":"Please review and try again.");
+}
+ 
+function saveNote(){
+S.notes[index()]=$("notes").value;
+save();
+alert("Notes saved!");
+}
+ 
+function complete(){
+S.completed[index()]=new Date().toISOString();
+save();
+alert("Lesson completed!");
+}
+ 
+function showReview(){
+$("booknotes").value=S.booknotes;
+$("favorites").innerHTML="";
+ 
+Object.values(S.favorites).forEach(x=>{
+let p=document.createElement("p");
+p.textContent=x.en+" — "+x.zh;
+$("favorites").appendChild(p);
+});
+}
+ 
+function saveBook(){
+S.booknotes=$("booknotes").value;
+save();
+alert("Review notes saved!");
+}
+ 
+function showRecords(){
+$("statistics").textContent=
+"Completed lessons: "+Object.keys(S.completed).length+
+" | Tests taken: "+S.scores.length;
+ 
+$("ranking").innerHTML="";
+ 
+Object.entries(S.lookups)
+.sort((a,b)=>b[1]-a[1])
+.slice(0,20)
+.forEach(([word,count])=>{
+let p=document.createElement("p");
+p.textContent=word+" : "+count;
+$("ranking").appendChild(p);
+});
+}
+ 
+function download(name,text,type){
+let blob=new Blob([text],{type:type});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;
+a.download=name;
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+ 
+function backup(){
+download("Rebecca_English_V2_Backup.json",
+JSON.stringify(S,null,2),"application/json");
+}
+ 
+async function restore(){
+let file=$("restorefile").files[0];
+if(!file)return alert("Please choose a file.");
+ 
+try{
+let data=JSON.parse(await file.text());
+ 
+if(!data||typeof data!=="object")
+throw Error("Invalid backup");
+ 
+if(!confirm("Replace current learning data?"))return;
+ 
+if("lookups" in data && "notes" in data){
+S={
+notes:data.notes||{},
+favorites:data.favorites||{},
+lookups:data.lookups||{},
+completed:data.completed||{},
+scores:data.scores||[],
+booknotes:data.booknotes||""
+};
+ 
+if(Array.isArray(data.reviews)){
+data.reviews.forEach(en=>{
+S.favorites[en]={en:en,zh:"舊版收藏"};
+});
+}
+ 
+if(Array.isArray(data.tests)){
+S.scores=data.tests.map(x=>({
+lesson:x.lesson||"Old version",
+date:x.date||"",
+score:x.score||0
+}));
+}
+ 
+save();
+render();
+alert("Restore successful!");
+}else{
+throw Error("Unsupported backup");
+}
+}catch(e){
+alert("Could not restore this backup.");
+}
+}
+ 
+function exportScores(){
+let csv="Lesson,Date,Score\n"+
+S.scores.map(x=>
+[x.lesson,x.date,x.score].join(",")
+).join("\n");
+ 
+download("Rebecca_Test_Scores.csv",
+"\uFEFF"+csv,"text/csv");
+}
+ 
+function exportBook(){
+S.booknotes=$("booknotes").value;
+save();
+ 
+let text="Rebecca's NZ English Review Book\n\n";
+ 
+Object.values(S.favorites).forEach(x=>{
+text+=x.en+" — "+x.zh+"\n";
+});
+ 
+text+="\nPersonal Notes\n"+S.booknotes+"\n\n";
+ 
+Object.entries(S.notes).forEach(([id,note])=>{
+text+="Lesson "+(Number(id)+1)+"\n"+note+"\n\n";
+});
+ 
+download("Rebecca_Review_Book.txt",
+text,"text/plain");
+}
+ 
+for(let i=1;i<=52;i++){
+let o=document.createElement("option");
+o.value=i;
+o.textContent="Week "+i+" — "+topics[i-1].title;
+$("week").appendChild(o);
+}
+ 
+for(let i=1;i<=7;i++){
+let o=document.createElement("option");
+o.value=i;
+o.textContent="Day "+i;
+$("day").appendChild(o);
+}
+ 
+render();
+</script>
+</body>
+</html>
