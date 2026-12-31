@@ -162,5 +162,87 @@ URL.revokeObjectURL(url);
 showLesson();
 showReview();
 </script>
+  <script>
+// Rebecca English Learning - Progress Upgrade
+ 
+let testHistory = JSON.parse(
+  localStorage.getItem("testHistory") || "[]"
+);
+ 
+// Preserve the original test function
+const originalCheckAnswer = checkAnswer;
+ 
+checkAnswer = function() {
+  originalCheckAnswer();
+ 
+  const answer = document.getElementById("answer").value;
+ 
+  if (answer === "") return;
+ 
+  const record = {
+    lesson: current()[0],
+    date: new Date().toLocaleDateString(),
+    score: answer === "yes" ? 1 : 0
+  };
+ 
+  testHistory.push(record);
+ 
+  localStorage.setItem(
+    "testHistory",
+    JSON.stringify(testHistory)
+  );
+ 
+  updateProgress();
+};
+ 
+function updateProgress() {
+  const correct = testHistory.filter(
+    x => x.score === 1
+  ).length;
+ 
+  document.getElementById("progress").textContent =
+    "Tests completed: " + testHistory.length +
+    " | Correct: " + correct;
+}
+ 
+function backupLearning() {
+  const backup = {
+    notes: saved,
+    reviews: reviews,
+    lookups: counts,
+    tests: testHistory
+  };
+ 
+  const blob = new Blob(
+    [JSON.stringify(backup, null, 2)],
+    { type: "application/json" }
+  );
+ 
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+ 
+  a.href = url;
+  a.download = "Rebecca_English_Backup.json";
+  a.click();
+ 
+  URL.revokeObjectURL(url);
+}
+ 
+// Add progress and backup controls
+const section = document.createElement("div");
+section.className = "card";
+ 
+section.innerHTML = `
+  <h2>📊 My Learning Progress</h2>
+  <p id="progress"></p>
+  <button onclick="backupLearning()">
+    💾 Backup My Learning
+  </button>
+`;
+ 
+document.body.appendChild(section);
+ 
+updateProgress();
+</script>
 </body>
 </html>
