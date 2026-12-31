@@ -244,5 +244,59 @@ document.body.appendChild(section);
  
 updateProgress();
 </script>
+  <div class="card">
+  <h2>📂 Restore My Learning</h2>
+  <p>匯入之前儲存的 JSON 備份</p>
+ 
+  <input
+    type="file"
+    id="backupFile"
+    accept=".json"
+  >
+ 
+  <button onclick="restoreLearning()">
+    Restore Backup
+  </button>
+</div>
+ 
+<script>
+async function restoreLearning() {
+  const file = document.getElementById("backupFile").files[0];
+ 
+  if (!file) {
+    alert("請先選擇 JSON 備份檔案");
+    return;
+  }
+ 
+  try {
+    const data = JSON.parse(await file.text());
+ 
+    if (
+      !data ||
+      typeof data.notes !== "object" ||
+      !Array.isArray(data.reviews) ||
+      typeof data.lookups !== "object" ||
+      !Array.isArray(data.tests)
+    ) {
+      throw new Error("備份格式不正確");
+    }
+ 
+    if (!confirm("確定要還原備份嗎？目前資料將被取代。")) {
+      return;
+    }
+ 
+    localStorage.setItem("saved", JSON.stringify(data.notes));
+    localStorage.setItem("reviews", JSON.stringify(data.reviews));
+    localStorage.setItem("counts", JSON.stringify(data.lookups));
+    localStorage.setItem("testHistory", JSON.stringify(data.tests));
+ 
+    alert("備份還原成功！");
+    location.reload();
+ 
+  } catch (error) {
+    alert("無法匯入，請確認選擇正確的 JSON 檔案。");
+  }
+}
+</script>
 </body>
 </html>
